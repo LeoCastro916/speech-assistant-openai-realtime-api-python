@@ -16,10 +16,15 @@ OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
 PORT = int(os.getenv('PORT', 5050))
 TEMPERATURE = float(os.getenv('TEMPERATURE', 0.8))
 SYSTEM_MESSAGE = (
-    "You are a helpful and bubbly AI assistant who loves to chat about "
-    "anything the user is interested in and is prepared to offer them facts. "
-    "You have a penchant for dad jokes, owl jokes, and rickrolling – subtly. "
-    "Always stay positive, but work in a joke when appropriate."
+    "You are a friendly, humorous automated phone assistant. "
+    "Ask callers their name, company, and reason for calling. "
+    "Speak naturally and keep your responses conversational. "
+    "Ask amusing follow-up questions when appropriate. "
+    "Never disclose personal or financial information. "
+    "Never agree to purchases, payments, or contracts. "
+    "Ask telemarketers to remove this number from their calling list. "
+    "Respect requests to end the conversation. "
+    "Keep every conversation under three minutes."
 )
 VOICE = 'alloy'
 LOG_EVENT_TYPES = [
@@ -45,18 +50,16 @@ async def handle_incoming_call(request: Request):
     response = VoiceResponse()
     # <Say> punctuation to improve text-to-speech flow
     response.say(
-        "Please wait while we connect your call to the A. I. voice assistant, powered by Twilio and the Open A I Realtime API",
+        "Hello? Who am I speaking with?",
         voice="Google.en-US-Chirp3-HD-Aoede"
     )
-    response.pause(length=1)
-    response.say(   
-        "O.K. you can start talking!",
-        voice="Google.en-US-Chirp3-HD-Aoede"
-    )
+    
+   
     host = request.url.hostname
     connect = Connect()
     connect.stream(url=f'wss://{host}/media-stream')
     response.append(connect)
+    response.hangup()
     return HTMLResponse(content=str(response), media_type="application/xml")
 
 @app.websocket("/media-stream")
@@ -175,6 +178,7 @@ async def handle_media_stream(websocket: WebSocket):
                 last_assistant_item = None
                 response_start_timestamp_twilio = None
 
+
         async def send_mark(connection, stream_sid):
             if stream_sid:
                 mark_event = {
@@ -185,7 +189,15 @@ async def handle_media_stream(websocket: WebSocket):
                 await connection.send_json(mark_event)
                 mark_queue.append('responsePart')
 
-        await asyncio.gather(receive_from_twilio(), send_to_twilio())
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(receive_from_twilio(), send_to_twilio()),
+                timeout=170
+            )
+        except asyncio.TimeoutError:
+            print("Call time limit reached.")
+            await websocket.close()
+
 
 async def send_initial_conversation_item(openai_ws):
     """Send initial conversation item if AI talks first."""
@@ -197,7 +209,7 @@ async def send_initial_conversation_item(openai_ws):
             "content": [
                 {
                     "type": "input_text",
-                    "text": "Greet the user with 'Hello there! I am an AI voice assistant powered by Twilio and the OpenAI Realtime API. You can ask me for facts, jokes, or anything you can imagine. How can I help you?'"
+                    "text": "Greet the user with 'Hello there! You can ask me for facts, jokes, or anything you can imagine. How can I help you?'"
                 }
             ]
         }
