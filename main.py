@@ -16,6 +16,7 @@ OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
 PORT = int(os.getenv('PORT', 5050))
 TEMPERATURE = float(os.getenv('TEMPERATURE', 0.8))
 SYSTEM_MESSAGE = (
+    "Always speak American English. Do not switch languages unless the caller specifically requests it. "
     "You are a friendly, humorous automated phone assistant. "
     "Ask callers their name, company, and reason for calling. "
     "Speak naturally and keep your responses conversational. "
@@ -26,7 +27,7 @@ SYSTEM_MESSAGE = (
     "Respect requests to end the conversation. "
     "Keep every conversation under three minutes."
 )
-VOICE = 'alloy'
+VOICE = 'ash'
 LOG_EVENT_TYPES = [
     'error', 'response.content.done', 'rate_limits.updated',
     'response.done', 'input_audio_buffer.committed',
@@ -49,10 +50,7 @@ async def handle_incoming_call(request: Request):
     """Handle incoming call and return TwiML response to connect to Media Stream."""
     response = VoiceResponse()
     # <Say> punctuation to improve text-to-speech flow
-    response.say(
-        "Hello? Who am I speaking with?",
-        voice="Google.en-US-Chirp3-HD-Aoede"
-    )
+    
     
    
     host = request.url.hostname
@@ -209,7 +207,7 @@ async def send_initial_conversation_item(openai_ws):
             "content": [
                 {
                     "type": "input_text",
-                    "text": "Greet the user with 'Hello there! You can ask me for facts, jokes, or anything you can imagine. How can I help you?'"
+                    "text": "Greet the caller in American English by saying exactly: 'Hello? Who am I speaking with?' Then wait for their response."
                 }
             ]
         }
@@ -242,8 +240,8 @@ async def initialize_session(openai_ws):
     print('Sending session update:', json.dumps(session_update))
     await openai_ws.send(json.dumps(session_update))
 
-    # Uncomment the next line to have the AI speak first
-    # await send_initial_conversation_item(openai_ws)
+    # Have the AI speak first
+    await send_initial_conversation_item(openai_ws)
 
 if __name__ == "__main__":
     import uvicorn
